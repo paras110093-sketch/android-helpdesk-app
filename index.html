@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Helpdesk Android App — Live Demo</title>
+<style>
+:root{--bg:#0f172a;--ink:#111827;--mute:#64748b;--line:#e2e8f0;--card:#f2f4f7;--accent:#4f46e5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 40px;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at 20% 10%,#1e293b,#0f172a)}
+.top{width:100%;max-width:440px;display:flex;justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.top a{color:#cbd5e1;text-decoration:none;font-size:.86rem;font-weight:600;padding:6px 12px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.06)}
+.phone{width:100%;max-width:400px;background:#fff;color:var(--ink);border-radius:32px;padding:18px 16px 22px;box-shadow:0 24px 60px rgba(0,0,0,.45);border:8px solid #1e293b}
+.notch{width:96px;height:18px;background:#1e293b;border-radius:0 0 12px 12px;margin:-18px auto 12px}
+h1{margin:0;font-size:1.45rem}
+.sum{color:var(--mute);font-size:.88rem;margin:2px 0 12px}
+.row{display:flex;gap:8px;margin-bottom:8px}
+input,select,button{font:inherit;border-radius:8px;border:1px solid var(--line);padding:9px 10px}
+input,select{background:#fff;color:var(--ink);width:100%}
+button{background:var(--accent);color:#fff;border:0;font-weight:600;cursor:pointer;white-space:nowrap}
+button.sec{background:#e2e8f0;color:#0f172a;font-size:.82rem;padding:6px 10px}
+button.del{background:#fee2e2;color:#b91c1c;font-size:.82rem;padding:6px 10px}
+.ticket{background:var(--card);border-radius:10px;padding:12px;margin-top:8px}
+.ticket .t{font-weight:700;margin-bottom:4px}
+.meta{font-size:.82rem;color:#475569;margin-bottom:8px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:700;margin-right:6px}
+.High{background:#fee2e2;color:#b91c1c}.Medium{background:#fef3c7;color:#92400e}.Low{background:#dcfce7;color:#166534}
+.empty{text-align:center;color:var(--mute);padding:26px 8px;font-size:.9rem}
+.note{max-width:400px;color:#94a3b8;font-size:.8rem;text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="https://paras110093-sketch.github.io/Portfolio/">← Portfolio</a>
+  <a href="https://github.com/paras110093-sketch/android-helpdesk-app" target="_blank" rel="noopener">GitHub Source (Java/SQLite)</a>
+</div>
+<div class="phone">
+  <div class="notch"></div>
+  <h1>IT Helpdesk</h1>
+  <div class="sum" id="tvSummary">Total: 0   Open: 0   Resolved: 0</div>
+  <input id="etTitle" placeholder="Describe the problem" style="margin-bottom:8px">
+  <div class="row">
+    <select id="spPriority"><option>High</option><option selected>Medium</option><option>Low</option></select>
+    <button id="btnAdd">Add Ticket</button>
+  </div>
+  <div class="row">
+    <input id="etSearch" placeholder="Search tickets...">
+    <select id="spFilter" style="width:140px;flex:none"><option>All</option><option>Open</option><option>In Progress</option><option>Resolved</option></select>
+  </div>
+  <div id="list"></div>
+</div>
+<p class="note">Interactive mobile preview matching <code>activity_main.xml</code>, <code>item_ticket.xml</code>, and <code>MainActivity.java</code>. Data is stored locally in your browser.</p>
+<script>
+const KEY = "android_helpdesk_v1";
+const NEXT = {"Open":"In Progress","In Progress":"Resolved","Resolved":"Open"};
+const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+let tickets = JSON.parse(localStorage.getItem(KEY) || "[]");
+function save(){ localStorage.setItem(KEY, JSON.stringify(tickets)); }
+
+function render(){
+  const q = document.getElementById("etSearch").value.trim().toLowerCase();
+  const f = document.getElementById("spFilter").value;
+  const open = tickets.filter(t => t.status === "Open").length;
+  const resolved = tickets.filter(t => t.status === "Resolved").length;
+  document.getElementById("tvSummary").textContent = `Total: ${tickets.length}   Open: ${open}   Resolved: ${resolved}`;
+
+  const shown = tickets.filter(t => (!q || t.title.toLowerCase().includes(q)) && (f === "All" || t.status === f));
+  const list = document.getElementById("list");
+  if(!shown.length){
+    list.innerHTML = '<div class="empty">No tickets found.</div>'; return;
+  }
+  list.innerHTML = shown.map(t => `<div class="ticket">
+    <div class="t">${esc(t.title)}</div>
+    <div class="meta"><span class="badge ${esc(t.priority)}">${esc(t.priority)}</span>Status: <b>${esc(t.status)}</b></div>
+    <div class="row" style="margin:0">
+      <button class="sec" data-next="${t.id}">Mark: ${esc(NEXT[t.status])}</button>
+      <button class="del" data-del="${t.id}">Delete</button>
+    </div>
+  </div>`).join("");
+  list.querySelectorAll("[data-next]").forEach(b => b.onclick = () => {
+    const t = tickets.find(x => x.id === Number(b.dataset.next));
+    if(t){ t.status = NEXT[t.status]; save(); render(); }
+  });
+  list.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const t = tickets.find(x => x.id === Number(b.dataset.del));
+    if(t && confirm(`Delete ticket?\n${t.title}`)){ tickets = tickets.filter(x => x.id !== t.id); save(); render(); }
+  });
+}
+
+document.getElementById("btnAdd").onclick = () => {
+  const inp = document.getElementById("etTitle");
+  const title = inp.value.trim();
+  if(!title){ inp.focus(); return; }
+  const id = tickets.reduce((m, t) => Math.max(m, t.id), 0) + 1;
+  tickets.unshift({id, title, priority: document.getElementById("spPriority").value, status:"Open"});
+  inp.value = ""; save(); render();
+};
+document.getElementById("etSearch").oninput = render;
+document.getElementById("spFilter").onchange = render;
+render();
+</script>
+</body>
+</html>
